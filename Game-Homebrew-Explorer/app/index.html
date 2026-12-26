@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Sperrt jede Netzwerkverbindung: die Seite kann nichts laden und nichts senden. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Game-Homebrew-Explorer</title>
+<style>
+:root{--bg:#14171c;--panel:#1e2229;--line:#343a45;--text:#f1f0ec;--muted:#a5abb6;--accent:#8fc1ff;--cols:5;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--muted)}
+button.main{background:var(--accent);border-color:var(--accent);color:#0c1a2b;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:14px clamp(16px,3vw,48px) 0}
+.second{margin-top:10px;min-height:48px}
+#tabs{display:flex;gap:4px;margin-right:auto;align-self:end}
+#tabs button{border:0;background:none;border-radius:8px 8px 0 0;border-bottom:3px solid transparent;color:var(--muted);padding:10px 14px;min-height:48px}
+#tabs button:hover{color:var(--text)}
+#tabs button[aria-selected=true]{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+#tabs span{color:var(--muted);font-weight:400;margin-left:4px;font-variant-numeric:tabular-nums}
+#tabs button:focus-visible{outline-offset:-3px}
+.kind{display:flex;align-items:center;gap:12px;margin-bottom:20px;color:var(--muted)}
+.kind select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
+#dRel{margin-bottom:20px}#dRel h3{margin:0 0 8px;font-size:1rem}
+#dRelList{display:grid;gap:6px;max-height:190px;overflow:auto;padding:4px}
+#dRelList button{background:var(--bg);text-align:left;overflow-wrap:anywhere}
+.bar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+h1{font-size:1.3rem;margin:0 auto 0 0;font-weight:600}
+.bar input[type=search],.bar select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px}
+.bar input[type=search]{width:min(240px,100%)}
+.cols{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.cols input{width:110px;accent-color:var(--accent)}
+.cols output{min-width:1.4em;color:var(--text);font-variant-numeric:tabular-nums}
+#roots{display:flex;flex-wrap:wrap;gap:8px}
+#roots:empty{display:none}
+.root{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:8px;padding-left:12px;color:var(--muted);font-size:.9rem}
+.root button{border:0;background:none;min-height:32px;padding:2px 10px}
+#status{padding:12px clamp(16px,3vw,48px) 0;color:var(--muted);overflow-wrap:anywhere}
+#status:empty{display:none}
+main{padding:24px clamp(16px,3vw,48px) 64px}
+#grid{display:grid;align-items:start;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:clamp(14px,1.8vw,36px)}
+.game{display:block;width:100%;padding:0;border:0;background:none;text-align:left;border-radius:10px;min-width:0}
+.cover{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--panel);display:grid;place-items:center;transition:transform .15s}
+.game:hover .cover,.game:focus-visible .cover{transform:scale(1.03)}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.none{padding:12px;text-align:center;color:var(--muted);overflow-wrap:anywhere;font-size:.95rem}
+.fmt{position:absolute;right:8px;bottom:8px;padding:3px 9px;border-radius:6px;background:#0d1014e0;color:#fff;font-size:.82rem;font-weight:600;line-height:1.4}
+.name{margin-top:10px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:.86rem;margin-top:2px}
+#empty{max-width:560px;margin:10vh auto;text-align:center}
+#empty h2{font-size:1.7rem;line-height:1.2;margin:0 0 10px;text-wrap:balance}
+#empty p{color:var(--muted);margin:0 0 22px}
+dialog{width:min(860px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:24px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text)}
+dialog::backdrop{background:#080a0dcc}
+.detail{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:26px}
+.detail h2{margin:0 0 14px;font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere}
+.detail .cover{background:var(--bg);align-self:start}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 20px}
+dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+#dForm{display:flex;gap:8px;margin-bottom:16px}#dInput{flex:1;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.acts button{background:var(--bg)}
+@media(max-width:640px){.detail{grid-template-columns:1fr}.detail .cover{max-width:240px;width:100%}h1{width:100%}}
+@media(prefers-reduced-motion:reduce){.cover{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Game-Homebrew-Explorer</h1>
+    <input type="search" id="q" placeholder="Spiel oder ID suchen" aria-label="Spiel oder ID suchen">
+    <select id="platform" aria-label="Konsole"><option value="">PS5 und PS4</option><option>PS5</option><option>PS4</option></select>
+    <select id="sort" aria-label="Sortierung"><option value="title">Name A–Z</option><option value="new">Zuletzt geändert</option><option value="id">Titel-ID</option></select>
+    <button id="rescan" hidden>Neu einlesen</button>
+    <button id="add" class="main">Ordner hinzufügen</button>
+  </div>
+  <div class="bar second">
+    <div id="tabs" role="tablist" aria-label="Art" hidden>
+      <button role="tab" aria-controls="grid" data-kind="Spiel">Spiele <span></span></button>
+      <button role="tab" aria-controls="grid" data-kind="Update">Updates <span></span></button>
+      <button role="tab" aria-controls="grid" data-kind="DLC">DLC <span></span></button>
+    </div>
+    <label class="cols">Pro Reihe <input type="range" id="cols" min="2" max="10" value="5"><output id="colsOut">5</output></label>
+    <div id="roots"></div>
+  </div>
+</header>
+<div id="status" role="status"></div>
+<main>
+  <div id="grid" role="tabpanel" aria-label="Einträge"></div>
+  <div id="empty"><h2 id="emptyTitle"></h2><p id="emptyText"></p></div>
+</main>
+<dialog id="dlg" aria-labelledby="dTitle">
+  <div class="detail">
+    <div class="cover" id="dCover"></div>
+    <div>
+      <h2 id="dTitle"></h2>
+      <form id="dForm" hidden><input id="dInput" aria-label="Name des Spiels" autocomplete="off"><button class="main">Speichern</button></form>
+      <dl id="dInfo"></dl>
+      <label class="kind">Art <select id="dKind"><option value="Spiel">Spiel</option><option value="Update">Update</option><option value="DLC">DLC</option></select></label>
+      <div id="dRel"><h3 id="dRelTitle"></h3><div id="dRelList"></div></div>
+      <div class="acts">
+        <button id="dPick">Eigenes Cover</button>
+        <button id="dName">Name ändern</button>
+        <button id="dShow" hidden>Im Ordner zeigen</button>
+        <button id="dReset">Original wiederherstellen</button>
+        <button id="dClose">Schließen</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+<input type="file" id="coverFile" accept="image/*" hidden>
+<input type="file" id="dirFile" webkitdirectory multiple hidden>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const IMAGE_EXT = /(\.(pkg|exfat|ffpkg|ffpfs|ffpfsc|img))+$/i;
+const ID_RE = /(PPSA|CUSA)[\s_-]?(\d{5})/i;
+const MAX_DEPTH = 6;
+const SCAN_VERSION = 4; // erhöhen, wenn sich die Erkennung ändert
+let games = [], roots = [], custom = {}, busy = false, current = null;
+
+/* ---------- Speicher (nur in diesem Browser) ---------- */
+let dbp;
+function db() {
+  return dbp ||= new Promise((ok, no) => {
+    const r = indexedDB.open('ps5-bibliothek', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+}
+async function load(key, fallback) {
+  try {
+    const d = await db();
+    return await new Promise((ok, no) => {
+      const r = d.transaction('kv').objectStore('kv').get(key);
+      r.onsuccess = () => ok(r.result ?? fallback); r.onerror = () => no(r.error);
+    });
+  } catch { return fallback; }
+}
+async function save(key, value) {
+  try {
+    const d = await db();
+    await new Promise((ok, no) => {
+      const t = d.transaction('kv', 'readwrite');
+      t.objectStore('kv').put(value, key);
+      t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error);
+    });
+    return true;
+  } catch { return false; }
+}
+
+/* ---------- Ordnerzugriff: einheitlich {name, dir, list(), file()} ---------- */
+const fromHandle = h => ({
+  name: h.name, dir: h.kind === 'directory',
+  async list() { const out = []; for await (const c of h.values()) out.push(fromHandle(c)); return out; },
+  file: () => h.getFile()
+});
+/* In der Desktop-App: echte Pfade, Dateien werden stückweise gelesen */
+class DiskFile {
+  constructor(segs, lastModified = 0) { this.segs = segs; this.lastModified = lastModified; this.size = segs.reduce((n, s) => n + s.len, 0); }
+  slice(from = 0, to = this.size) {
+    const out = []; let pos = 0;
+    from = Math.min(from, this.size); to = Math.min(to, this.size);
+    for (const s of this.segs) {
+      const a = Math.max(from, pos), b = Math.min(to, pos + s.len);
+      if (b > a) out.push({ path: s.path, off: s.off + a - pos, len: b - a });
+      pos += s.len;
+    }
+    return new DiskFile(out);
+  }
+  async arrayBuffer() {
+    const out = new Uint8Array(this.size); let pos = 0;
+    for (const s of this.segs) { out.set(await native.read(s.path, s.off, s.len), pos); pos += s.len; }
+    return out.buffer;
+  }
+  async text() { return new TextDecoder().decode(await this.arrayBuffer()); }
+}
+/* Ausschnitt, dessen Bytes erst beim Lesen entstehen (z. B. durch Entpacken) */
+class View {
+  constructor(read, size, off = 0) { this.read = read; this.size = size; this.off = off; this.lastModified = 0; }
+  slice(a = 0, b = this.size) { a = Math.min(a, this.size); b = Math.max(a, Math.min(b, this.size)); return new View(this.read, b - a, this.off + a); }
+  async arrayBuffer() { return this.size ? this.read(this.off, this.size) : new ArrayBuffer(0); }
+  async text() { return new TextDecoder().decode(await this.arrayBuffer()); }
+}
+function joinParts(parts) {
+  if (parts.every(p => p instanceof Blob)) return new Blob(parts);
+  if (parts.every(p => p instanceof DiskFile)) return new DiskFile(parts.flatMap(p => p.segs));
+  return new View(async (off, len) => {
+    const out = new Uint8Array(len); let pos = 0;
+    for (const p of parts) {
+      const a = Math.max(off, pos), b = Math.min(off + len, pos + p.size);
+      if (b > a) out.set(new Uint8Array(await p.slice(a - pos, b - pos).arrayBuffer()), a - off);
+      pos += p.size;
+    }
+    return out.buffer;
+  }, parts.reduce((n, p) => n + p.size, 0));
+}
+const fromPath = (path, name, dir = true) => ({
+  name, dir,
+  async list() { return (await native.list(path)).map(k => fromPath(k.path, k.name, k.dir)); },
+  async file() { const s = await native.stat(path); return new DiskFile([{ path, off: 0, len: s.size }], s.mtime); }
+});
+function fromFileList(files) {
+  const mk = name => ({ name, dir: true, kids: new Map(), async list() { return [...this.kids.values()]; } });
+  let top = null;
+  for (const f of files) {
+    const parts = f.webkitRelativePath.split('/');
+    top ||= mk(parts[0]);
+    let n = top;
+    for (const p of parts.slice(1, -1)) { if (!n.kids.has(p)) n.kids.set(p, mk(p)); n = n.kids.get(p); }
+    n.kids.set(f.name, { name: f.name, dir: false, file: async () => f });
+  }
+  return top;
+}
+
+/* ---------- Dateiformate ---------- */
+const bytes = async (blob, off, len) => new DataView(await blob.slice(off, off + len).arrayBuffer());
+const text = b => new TextDecoder().decode(b).replace(/\0[\s\S]*$/, '');
+const copyImage = async blob => new Blob([await blob.arrayBuffer()], { type: 'image/png' });
+
+function parseSfo(buf) {
+  const v = new DataView(buf), out = {};
+  if (v.byteLength < 20 || v.getUint32(0) !== 0x00505346) return null;
+  const keys = v.getUint32(8, true), data = v.getUint32(12, true), n = v.getUint32(16, true);
+  for (let i = 0; i < n; i++) {
+    const e = 20 + i * 16, fmt = v.getUint16(e + 2, true), len = v.getUint32(e + 4, true);
+    const key = text(new Uint8Array(buf, keys + v.getUint16(e, true)));
+    const at = data + v.getUint32(e + 12, true);
+    out[key] = fmt === 0x0404 ? v.getUint32(at, true) : text(new Uint8Array(buf, at, len));
+  }
+  return out;
+}
+function firmware(hex) {
+  const m = /^(?:0x)?([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || '');
+  return m && m[1] + m[2] !== '0000' ? `${+m[1]}.${m[2]}` : '';
+}
+function fromJson(j) {
+  const l = j.localizedParameters || {};
+  const pick = l['de-DE'] || l[l.defaultLanguage] || l['en-US'] || Object.values(l).find(x => x && x.titleName) || {};
+  const id = j.titleId || (ID_RE.exec(j.contentId || '') || [''])[0];
+  return { title: pick.titleName || '', id, cid: j.contentId || '', app: 'applicationCategoryType' in j, platform: /^CUSA/i.test(id) ? 'PS4' : 'PS5',
+    version: j.contentVersion || j.masterVersion || '', fw: firmware(j.requiredSystemSoftwareVersion) };
+}
+function fromSfo(s) {
+  const cat = String(s.CATEGORY || '');
+  return { title: s.TITLE_03 || s.TITLE || '', id: s.TITLE_ID || '', cid: s.CONTENT_ID || '', platform: 'PS4',
+    version: s.APP_VER || s.VERSION || '',
+    fw: firmware((s.SYSTEM_VER || 0).toString(16).padStart(8, '0')),
+    kind: cat.startsWith('gp') ? 'Update' : /^a[cl]/.test(cat) ? 'DLC' : cat.startsWith('gd') ? 'Spiel' : '' };
+}
+const readJson = async blob => fromJson(JSON.parse((await blob.text()).replace(/^\uFEFF/, '').replace(/\0+$/, '')));
+
+/* Spielordner: enthält sce_sys mit param.json (PS5) oder param.sfo (PS4) */
+async function readGameDir(kids) {
+  const sys = kids.find(k => k.dir && k.name.toLowerCase() === 'sce_sys');
+  if (!sys) return null;
+  const files = new Map((await sys.list()).filter(k => !k.dir).map(k => [k.name.toLowerCase(), k]));
+  let info = {};
+  try {
+    if (files.has('param.json')) info = await readJson(await files.get('param.json').file());
+    else if (files.has('param.sfo')) info = fromSfo(parseSfo(await (await files.get('param.sfo').file()).arrayBuffer()) || {});
+  } catch { info = {}; }
+  const pic = ['icon0.png', 'icon0_00.png', 'pic0.png', 'pic1.png'].find(n => files.has(n));
+  if (pic) try { info.cover = await copyImage(await files.get(pic).file()); } catch {}
+  if (files.has('param.json') && info.title) info.noExe = !info.app && !kids.some(k => !k.dir && k.name.toLowerCase() === 'eboot.bin');
+  const p = files.get('param.json') || files.get('param.sfo');
+  if (p) try { info.mtime = (await p.file()).lastModified; } catch {}
+  return info;
+}
+
+/* PKG: der Inhaltskopf ("CNT") listet unverschlüsselte Metadaten auf */
+async function readPkg(f) {
+  let h = await bytes(f, 0, 0x100), base = 0;
+  if (h.byteLength < 0x60) return null;
+  if (h.getUint32(0) === 0x7F464948) {
+    base = Number(h.getBigUint64(0x58, true));
+    if (!base || base >= f.size) return {};
+    h = await bytes(f, base, 0x100);
+    if (h.byteLength < 0x60 || h.getUint32(0) !== 0x7F434E54) return {};
+  } else if (h.getUint32(0) !== 0x7F434E54) return null;
+  const count = Math.min(h.getUint32(0x10), 4096), t = await bytes(f, base + h.getUint32(0x18), count * 32);
+  const cid = text(new Uint8Array(h.buffer, 0x40, 0x30));
+  let info = {}, cover = null, second = null;
+  for (let i = 0; (i + 1) * 32 <= t.byteLength; i++) {
+    const id = t.getUint32(i * 32), off = base + t.getUint32(i * 32 + 16), size = t.getUint32(i * 32 + 20);
+    if (size < 16 || size > 3e7 || off + size > f.size) continue;
+    const part = f.slice(off, off + size);
+    const m = (await bytes(part, 0, 4)).getUint32(0);
+    try {
+      if (m === 0x00505346) info = fromSfo(parseSfo(await part.arrayBuffer()));
+      else if (m >>> 24 === 0x7B && size < 2e6) {
+        const j = await readJson(part);
+        if (j.title) info = j;
+      } else if (m === 0x89504E47) {
+        if (id === 0x1200) cover = part; else second ||= part;
+      }
+    } catch {}
+  }
+  if (cover || second) info.cover = await copyImage(cover || second);
+  info.id ||= (ID_RE.exec(cid) || [''])[0];
+  info.cid ||= cid;
+  // Inhaltstyp im PKG-Kopf: PS4 1A Spiel, 1B/1C Zusatzinhalt, 1E Patch (dazu Patch-Kennzeichen); PS5 21 Zusatzinhalt
+  const type = h.getUint32(0x74), patch = h.getUint32(0x78) & 0x60100000;
+  if (type === 0x1B || type === 0x1C || type === 0x21) info.kind = 'DLC';
+  else if (type === 0x1E || (type === 0x1A && patch)) info.kind = 'Update';
+  return info;
+}
+
+/* exFAT-Abbild: Verzeichnisse direkt aus der Datei lesen */
+async function openExfat(f) {
+  const b = await bytes(f, 0, 512);
+  if (b.byteLength < 512 || text(new Uint8Array(b.buffer, 3, 8)) !== 'EXFAT   ') return null;
+  const sec = 1 << b.getUint8(108), clu = sec * 2 ** b.getUint8(109);
+  const fat = b.getUint32(80, true) * sec, heap = b.getUint32(88, true) * sec, total = b.getUint32(92, true);
+  const at = c => heap + (c - 2) * clu;
+  async function read(first, size, contiguous) {
+    if (contiguous) return f.slice(at(first), at(first) + size);
+    const parts = []; let c = first, left = size;
+    for (let i = 0; i <= total && c >= 2 && c < total + 2 && left > 0; i++) {
+      const n = Math.min(clu, left);
+      parts.push(f.slice(at(c), at(c) + n)); left -= n;
+      if (left > 0) c = (await bytes(f, fat + c * 4, 4)).getUint32(0, true);
+    }
+    return joinParts(parts);
+  }
+  const node = (name, dir, first, size, contig) => ({
+    name, dir,
+    file: async () => { if (size > 6e7) throw Error('zu groß'); return read(first, size, contig); },
+    async list() {
+      const v = new DataView(await (await read(first, size ? Math.min(size, 3.2e7) : 3.2e7, contig)).arrayBuffer()), out = [];
+      for (let o = 0; o + 32 <= v.byteLength; o += 32) {
+        const type = v.getUint8(o);
+        if (type === 0) break;
+        if (type !== 0x85) continue;
+        const n = v.getUint8(o + 1), isDir = !!(v.getUint16(o + 4, true) & 16);
+        if (o + (n + 1) * 32 > v.byteLength) break;
+        let nm = '', st = null;
+        for (let k = 1; k <= n; k++) {
+          const e = o + k * 32, ty = v.getUint8(e);
+          if (ty === 0xC0) st = { nc: !!(v.getUint8(e + 1) & 2), len: v.getUint8(e + 3), c: v.getUint32(e + 20, true), s: Number(v.getBigUint64(e + 24, true)) };
+          else if (ty === 0xC1) for (let x = 2; x < 32; x += 2) nm += String.fromCharCode(v.getUint16(e + x, true));
+        }
+        if (st) out.push(node(nm.slice(0, st.len), isDir, st.c, st.s, st.nc));
+        o += n * 32;
+      }
+      return out;
+    }
+  });
+  return node('', true, b.getUint32(96, true), 0, false);
+}
+/* UFS2-Abbild (.ffpkg) */
+async function openUfs(f) {
+  let b = null;
+  for (const at of [65536, 8192, 0, 262144]) {
+    const t = await bytes(f, at, 1376);
+    if (t.byteLength === 1376 && t.getUint32(1372, true) === 0x19540119) { b = t; break; }
+  }
+  if (!b) return null;
+  const u = o => b.getUint32(o, true), iblk = u(16), bs = u(48), fs = u(52), ipg = u(184), fpg = u(188);
+  const big = (v, o) => Number(v.getBigInt64(o, true));
+  async function inode(n) {
+    const v = await bytes(f, (Math.floor(n / ipg) * fpg + iblk) * fs + (n % ipg) * 256, 256);
+    return { dir: (v.getUint16(0, true) & 0xF000) === 0x4000, size: big(v, 16),
+      db: Array.from({ length: 12 }, (_, i) => big(v, 112 + i * 8)), ib: [0, 1, 2].map(i => big(v, 208 + i * 8)) };
+  }
+  async function data(n) {
+    const ino = await inode(n), parts = []; let left = ino.size;
+    if (left > 6e7) throw Error('zu groß');
+    const add = p => { const len = Math.min(bs, left); parts.push(p ? f.slice(p * fs, p * fs + len) : new Blob([new Uint8Array(len)])); left -= len; };
+    async function indirect(p, depth) {
+      const v = p ? await bytes(f, p * fs, bs) : new DataView(new ArrayBuffer(bs));
+      for (let i = 0; i < bs && left > 0; i += 8) depth ? await indirect(big(v, i), depth - 1) : add(big(v, i));
+    }
+    for (const p of ino.db) if (left > 0) add(p);
+    for (let d = 0; d < 3 && left > 0; d++) await indirect(ino.ib[d], d);
+    return joinParts(parts);
+  }
+  const node = (name, dir, n) => ({
+    name, dir, file: () => data(n),
+    async list() {
+      const v = new DataView(await (await data(n)).arrayBuffer()), out = [];
+      for (let o = 0; o + 8 <= v.byteLength;) {
+        const i = v.getUint32(o, true), len = v.getUint16(o + 4, true), type = v.getUint8(o + 6), nl = v.getUint8(o + 7);
+        if (len < 8) break;
+        const nm = new TextDecoder().decode(new Uint8Array(v.buffer, o + 8, Math.min(nl, v.byteLength - o - 8)));
+        if (i && nm !== '.' && nm !== '..' && (type === 4 || type === 8)) out.push(node(nm, type === 4, i));
+        o += len;
+      }
+      return out;
+    }
+  });
+  return node('', true, 2);
+}
+
+/* PFSC: in 64-KB-Blöcken gepackte Daten, einzelne Blöcke werden bei Bedarf entpackt */
+async function openPfsc(f, size) {
+  const h = await bytes(f, 0, 0x30);
+  if (h.byteLength < 0x30 || h.getUint32(0, true) !== 0x43534650) throw Error('PFSC-Kopf fehlt');
+  const bs = h.getUint32(12, true), tab = Number(h.getBigInt64(24, true)), total = Number(h.getBigUint64(40, true));
+  if (!bs || bs > 1 << 24 || size > total) throw Error('PFSC-Kopf ungültig');
+  const n = Math.ceil(total / bs), t = await bytes(f, tab, (n + 1) * 8), cache = new Map();
+  async function unpack(i) {
+    const a = Number(t.getBigUint64(i * 8, true)), b = Number(t.getBigUint64(i * 8 + 8, true)), raw = await f.slice(a, b).arrayBuffer();
+    if (b - a === bs) return new Uint8Array(raw);
+    return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  }
+  function block(i) {
+    if (!cache.has(i)) { cache.set(i, unpack(i)); if (cache.size > 64) cache.delete(cache.keys().next().value); }
+    return cache.get(i);
+  }
+  return new View(async (off, len) => {
+    const out = new Uint8Array(len);
+    for (let p = 0; p < len;) {
+      const i = Math.floor((off + p) / bs), at = (off + p) % bs, part = (await block(i)).subarray(at, at + Math.min(bs - at, len - p));
+      if (!part.length) throw Error('Block unvollständig');
+      out.set(part, p); p += part.length;
+    }
+    return out.buffer;
+  }, size);
+}
+
+/* PFS-Abbild (.ffpfs, .ffpfsc), unsigniert und unverschlüsselt */
+async function openPfs(f) {
+  const h = await bytes(f, 0, 0x48);
+  if (h.byteLength < 0x48 || Number(h.getBigInt64(8, true)) !== 20130315) return null;
+  const mode = h.getUint16(0x1C, true), bs = h.getUint32(0x20, true), count = Number(h.getBigInt64(0x30, true));
+  if (mode & 5) throw Error('signiert oder verschlüsselt');
+  const per = Math.floor(bs / 0xA8);
+  async function open(n) {
+    if (n >= count) throw Error('ungültiger Eintrag');
+    const v = await bytes(f, bs + Math.floor(n / per) * bs + (n % per) * 0xA8, 0xA8);
+    const size = Number(v.getBigInt64(8, true)), full = Number(v.getBigInt64(16, true)), at = v.getInt32(0x64, true) * bs;
+    const raw = f.slice(at, at + size);
+    return v.getUint32(4, true) & 1 ? openPfsc(raw, full) : raw;
+  }
+  const entries = blob => {
+    const v = new DataView(blob), out = [];
+    for (let o = 0; o + 16 <= v.byteLength;) {
+      const n = v.getUint32(o, true), type = v.getInt32(o + 4, true), nl = v.getInt32(o + 8, true), len = v.getInt32(o + 12, true);
+      if (len < 17 || nl < 0 || nl > len - 16 || o + len > v.byteLength) break;
+      if (type === 2 || type === 3) out.push(node(new TextDecoder().decode(new Uint8Array(blob, o + 16, nl)), type === 3, n));
+      o += len;
+    }
+    return out;
+  };
+  const node = (name, dir, n) => ({ name, dir, file: () => open(n), list: async () => entries(await (await open(n)).arrayBuffer()) });
+  const top = entries(await (await open(0)).arrayBuffer());
+  return top.find(k => k.dir && k.name === 'uroot') || null;
+}
+
+async function readImage(f, depth = 0) {
+  const root = await openExfat(f) || await openUfs(f) || await openPfs(f);
+  if (!root) return null;
+  const kids = await root.list(), hit = await readGameDir(kids);
+  if (hit) return hit;
+  for (const k of kids.filter(k => k.dir)) { const g = await readGameDir(await k.list()); if (g) return g; }
+  // Container: das eigentliche Abbild liegt als Datei darin
+  if (depth < 2) for (const k of kids.filter(k => !k.dir).slice(0, 4)) {
+    try { const g = await readImage(await k.file(), depth + 1); if (g) return g; } catch {}
+  }
+  return {};
+}
+
+/* ---------- Einlesen ---------- */
+const UPD = /[-_ .\[(](patch(es)?|updates?|upd)\d*(?![a-z])/i, DLC = /[-_ .\[(](dlcs?|add-?ons?|addcont)\d*(?![a-z])/i;
+function kindFromName(name, path) {
+  const patched = /-A(\d{4})-V\d{4}/i.exec(name);
+  if (patched && +patched[1] > 100) return 'Update';
+  if (/(PPSA|CUSA)\d{5}.*-ac$/i.test(name)) return 'DLC'; // Endung von PS5-Dumpern
+  // "Spiel + Update + DLC" ist ein Komplettpaket, also ein Spiel
+  const bundle = /[+&]|\b(incl|inkl|mit|with|all)\b/i.test(name) || (UPD.test(name) && DLC.test(name));
+  if (!bundle) { if (DLC.test(name)) return 'DLC'; if (UPD.test(name)) return 'Update'; }
+  for (const f of path.split('/').slice(0, -1).reverse()) {
+    if (/^(ps[45][ _-]*)?(dlcs?|add-?ons?|addcont)$/i.test(f)) return 'DLC';
+    if (/^(ps[45][ _-]*)?(updates?|patch(es)?)$/i.test(f)) return 'Update';
+  }
+  return '';
+}
+function makeGame(root, path, name, format, info, extra) {
+  const m = ID_RE.exec(info.id || '') || ID_RE.exec(name) || ID_RE.exec(path);
+  const id = m ? (m[1] + m[2]).toUpperCase() : (info.id || '');
+  const guess = name.replace(IMAGE_EXT, '').replace(/^[A-Z]{2}\d{4}-(?:PPSA|CUSA)\d{5}_\d\d-([A-Z0-9]{16})/, '$1').replace(/-ac$/i, '').replace(/[\[(]?(PPSA|CUSA)[\s_-]?\d{5}[\])]?/i, '').replace(/[-_.]+(app\d*|patch\d*)?$/i, '').replace(/[_.\s]+/g, ' ').replace(/^[\s-]+|[\s-]+$/g, '');
+  const kind = info.kind || kindFromName(name, path) || (info.noExe ? 'DLC' : 'Spiel');
+  return { key: root.id + '|' + path, root: root.id, path, name, format, id, cid: info.cid || '',
+    title: info.title || guess || id || name, version: info.version || '', fw: info.fw || '', kind,
+    platform: info.platform || (/^CUSA/.test(id) ? 'PS4' : 'PS5'), cover: info.cover || null,
+    known: !!info.title, mtime: info.mtime || 0, ...extra };
+}
+async function scan(root, top) {
+  const found = [], parts = []; let errors = 0;
+  async function walk(node, path, depth, around = []) {
+    $('status').textContent = `Lese ${path} … ${found.length} Spiele gefunden`;
+    let kids;
+    try { kids = await node.list(); } catch (e) { if (!depth) throw e; errors++; return; }
+    try {
+      const g = await readGameDir(kids);
+      if (g) {
+        const note = around.find(k => !k.dir && k.name === node.name + '.dump-info.json');
+        if (note) try {
+          const d = JSON.parse(await (await note.file()).text());
+          if (/^(dlc|ac|addcont)$/i.test(d.kind)) g.kind ||= 'DLC'; else if (/^(patch|update)$/i.test(d.kind)) g.kind ||= 'Update';
+          g.id ||= d.titleId; g.title ||= d.title;
+        } catch {}
+        found.push(makeGame(root, path, node.name, 'Ordner', g)); return;
+      }
+    } catch { errors++; }
+    for (const k of kids) {
+      const p = path + '/' + k.name;
+      if (k.dir) {
+        if (depth < MAX_DEPTH && !/^(\$RECYCLE\.BIN|System Volume Information|node_modules|\..*)$/i.test(k.name)) await walk(k, p, depth + 1, kids);
+      } else if (IMAGE_EXT.test(k.name)) {
+        try {
+          const f = await k.file(), ext = k.name.split('.').pop().toLowerCase();
+          let info = null;
+          try { info = ext === 'pkg' ? await readPkg(f) : await readImage(f); } catch { errors++; }
+          const part = /^(.*)_(\d+)\.pkg$/i.exec(k.name);
+          if (!info && part && +part[2] > 0) { parts.push([path + '/' + part[1] + '_0.pkg', f.size]); continue; }
+          if (!info && ext === 'img' && !ID_RE.test(k.name)) continue;
+          found.push(makeGame(root, p, k.name, ext.toUpperCase(), { ...info, mtime: f.lastModified }, { size: f.size }));
+        } catch { errors++; }
+      }
+    }
+  }
+  await walk(top, top.name, 0);
+  for (const [p, size] of parts) { const g = found.find(x => x.path.toLowerCase() === p.toLowerCase()); if (g) g.size += size; }
+  return { found, errors };
+}
+async function runScan(list) {
+  if (busy || !list.length) return;
+  busy = true; $('add').disabled = $('rescan').disabled = true;
+  const notes = []; let total = 0;
+  try {
+    for (const { root, node } of list) {
+      try {
+        const { found, errors } = await scan(root, node);
+        games = games.filter(g => g.root !== root.id).concat(found);
+        total += found.length;
+        if (errors) notes.push(`${errors} Einträge in „${root.name}“ waren nicht lesbar.`);
+      } catch { notes.push(`„${root.name}“ ist nicht erreichbar. Ist das Laufwerk angeschlossen?`); }
+      render();
+    }
+    if (list.length === roots.length) await save('scan', SCAN_VERSION);
+    if (!await save('games', games) || !await save('roots', roots)) notes.push('Die Liste konnte nicht gespeichert werden und ist nach dem Schließen weg.');
+  } finally {
+    busy = false; $('add').disabled = $('rescan').disabled = false;
+    $('status').textContent = [`${total} Einträge eingelesen.`, ...notes].join(' ');
+    render();
+  }
+}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+async function addFolder() {
+  if (window.native) {
+    const picked = await native.pick();
+    if (!picked) return;
+    let root = roots.find(r => r.path === picked.path);
+    if (!root) roots.push(root = { id: newId(), ...picked });
+    return runScan([{ root, node: fromPath(root.path, root.name) }]);
+  }
+  if (!window.showDirectoryPicker) return $('dirFile').click();
+  let h;
+  try { h = await showDirectoryPicker({ id: 'ps5', mode: 'read' }); }
+  catch (e) { if (e.name !== 'AbortError') $('status').textContent = 'Der Ordner konnte nicht geöffnet werden: ' + e.message; return; }
+  let root;
+  for (const r of roots) if (r.handle && await r.handle.isSameEntry(h).catch(() => false)) root = r;
+  if (!root) roots.push(root = { id: newId(), name: h.name, handle: h });
+  runScan([{ root, node: fromHandle(h) }]);
+}
+$('dirFile').onchange = e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  const node = fromFileList(files);
+  let root = roots.find(r => !r.handle && r.name === node.name);
+  if (!root) roots.push(root = { id: newId(), name: node.name });
+  runScan([{ root, node }]);
+};
+$('add').onclick = addFolder;
+$('rescan').onclick = async () => {
+  if (window.native) return runScan(roots.map(root => ({ root, node: fromPath(root.path, root.name) })));
+  const list = [], denied = [];
+  for (const root of roots.filter(r => r.handle)) {
+    let p = 'denied';
+    try { p = await root.handle.queryPermission({ mode: 'read' }); if (p !== 'granted') p = await root.handle.requestPermission({ mode: 'read' }); } catch {}
+    p === 'granted' ? list.push({ root, node: fromHandle(root.handle) }) : denied.push(root.name);
+  }
+  await runScan(list);
+  if (denied.length) $('status').textContent += ` Kein Zugriff auf: ${denied.join(', ')}. Bitte nochmal „Neu einlesen“ drücken und den Zugriff erlauben.`;
+};
+
+/* ---------- Anzeige ---------- */
+const urls = new WeakMap();
+const url = b => { if (!urls.has(b)) urls.set(b, URL.createObjectURL(b)); return urls.get(b); };
+const kindOf = g => custom['art|' + g.key] || g.kind || 'Spiel';
+const cKey = g => { const k = kindOf(g); return !g.id || k === 'DLC' ? g.key : g.id + (k === 'Update' ? k : ''); };
+const baseOf = g => kindOf(g) === 'Spiel' || !g.id ? null : games.find(b => b.id === g.id && kindOf(b) === 'Spiel');
+const extrasOf = g => kindOf(g) !== 'Spiel' || !g.id ? [] : games.filter(x => x.id === g.id && kindOf(x) !== 'Spiel')
+  .sort((a, b) => kindOf(b).localeCompare(kindOf(a)) || b.version.localeCompare(a.version, 'de', { numeric: true }) || titleOf(a).localeCompare(titleOf(b), 'de', { numeric: true }));
+let tab = 'Spiel';
+const TABS = { Spiel: 'Spiele', Update: 'Updates', DLC: 'DLC' };
+const titleOf = g => {
+  const own = custom[cKey(g)]?.title, b = !own && !g.known && kindOf(g) === 'Update' && baseOf(g);
+  return own || (b ? titleOf(b) : g.title); // Update ohne lesbaren Titel heißt wie sein Spiel
+};
+const ownCover = g => custom[cKey(g)]?.cover || g.cover;
+const coverOf = g => { const b = ownCover(g) ? null : baseOf(g); return ownCover(g) || (b && ownCover(b)); };
+function el(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function fillCover(box, g) {
+  box.replaceChildren();
+  const c = coverOf(g), fallback = () => box.replaceChildren(el('div', 'none', titleOf(g)));
+  if (!c) return fallback();
+  const img = el('img'); img.alt = ''; img.loading = 'lazy'; img.onerror = () => img.replaceWith(el('div', 'none', titleOf(g))); img.src = url(c);
+  box.append(img);
+}
+const fmtName = g => g.format === 'EXFAT' ? 'exFAT' : g.format;
+function subOf(g) {
+  const k = kindOf(g), b = baseOf(g);
+  if (k === 'Update') return [g.platform, g.version && 'Version ' + g.version, g.id].filter(Boolean).join(' · ');
+  if (k === 'DLC') return b && titleOf(b) !== titleOf(g) ? 'für ' + titleOf(b) : [g.platform, g.id].filter(Boolean).join(' · ');
+  const x = extrasOf(g), u = x.filter(e => kindOf(e) === 'Update').length, d = x.length - u;
+  return [g.platform, u && (u === 1 ? '1 Update' : u + ' Updates'), d && d + ' DLC', !x.length && g.id].filter(Boolean).join(' · ');
+}
+function render() {
+  const q = $('q').value.trim().toLowerCase(), pf = $('platform').value, s = $('sort').value;
+  const hits = games.filter(g => (!pf || g.platform === pf) && (!q || (titleOf(g) + ' ' + g.id + ' ' + g.name + ' ' + (baseOf(g) ? titleOf(baseOf(g)) : '')).toLowerCase().includes(q)));
+  const list = hits.filter(g => kindOf(g) === tab), inTab = games.filter(g => kindOf(g) === tab).length;
+  for (const b of document.querySelectorAll('[role=tab]')) {
+    const on = b.dataset.kind === tab;
+    b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+    b.querySelector('span').textContent = hits.filter(g => kindOf(g) === b.dataset.kind).length;
+  }
+  const byTitle = (a, b) => titleOf(a).localeCompare(titleOf(b), 'de', { numeric: true });
+  list.sort(s === 'new' ? (a, b) => b.mtime - a.mtime || byTitle(a, b) : s === 'id' ? (a, b) => a.id.localeCompare(b.id) || byTitle(a, b) : byTitle);
+  $('grid').replaceChildren(...list.map(g => {
+    const b = el('button', 'game'), c = el('div', 'cover');
+    fillCover(c, g);
+    if (kindOf(g) === 'Spiel') c.append(el('span', 'fmt', fmtName(g)));
+    b.append(c, el('div', 'name', titleOf(g)), el('div', 'sub', subOf(g)));
+    b.onclick = () => openDetail(g);
+    return b;
+  }));
+  $('tabs').hidden = !games.length;
+  $('rescan').hidden = !roots.some(r => r.handle || r.path);
+  $('empty').hidden = list.length > 0 || busy;
+  $('emptyTitle').textContent = games.length ? (inTab ? 'Kein Treffer in diesem Tab' : { Spiel: 'Keine Spiele erkannt', Update: 'Keine Updates erkannt', DLC: 'Keine DLCs erkannt' }[tab]) : roots.length ? 'Keine Spiele gefunden' : 'Wo liegen deine Sicherheitskopien?';
+  $('emptyText').textContent = games.length ? (inTab ? 'Ändere die Suche oder den Filter. Die Zahlen an den Tabs zeigen Treffer.' : 'Falsch einsortiert? Öffne den Eintrag in einem anderen Tab und ändere dort die Art.') : roots.length
+    ? 'Erkannt werden Spielordner mit „sce_sys“ sowie PKG-, exFAT- und FFPKG-Dateien.'
+    : 'Füge den Ordner hinzu. Unterordner werden mit durchsucht, deine Dateien werden nur gelesen und bleiben auf diesem PC.';
+  $('roots').replaceChildren(...roots.map(r => {
+    const d = el('div', 'root', r.name), x = el('button', '', '×');
+    x.setAttribute('aria-label', `„${r.name}“ aus der Liste nehmen`); x.title = 'Aus der Liste nehmen (Dateien bleiben)';
+    x.onclick = async () => {
+      if (busy) return;
+      roots = roots.filter(y => y !== r); games = games.filter(g => g.root !== r.id);
+      $('status').textContent = ''; render(); await save('games', games); await save('roots', roots);
+    };
+    d.append(x); return d;
+  }));
+}
+function layout() {
+  const want = +$('cols').value, w = $('grid').parentElement.clientWidth;
+  const n = Math.max(2, Math.min(want, Math.floor(w / 140)));
+  document.documentElement.style.setProperty('--cols', n);
+  $('colsOut').textContent = n;
+}
+const fmtSize = n => n >= 1e9 ? (n / 1e9).toLocaleString('de', { maximumFractionDigits: 1 }) + ' GB' : (n / 1e6).toLocaleString('de', { maximumFractionDigits: 1 }) + ' MB';
+function openDetail(g) {
+  current = g; $('dForm').hidden = true; $('dShow').hidden = !diskPath(g);
+  fillCover($('dCover'), g);
+  $('dTitle').textContent = titleOf(g);
+  const rows = [['Konsole', g.platform], ['Titel-ID', g.id], ['Version', g.version], ['Firmware ab', g.fw], ['Format', fmtName(g)],
+    ['Größe', g.size ? fmtSize(g.size) : ''], ['Speicherort', diskPath(g) || g.path], ['Hinweis', g.known ? '' : 'Titel aus dem Dateinamen abgeleitet']];
+  $('dInfo').replaceChildren(...rows.filter(r => r[1]).flatMap(r => [el('dt', '', r[0]), el('dd', '', r[1])]));
+  $('dKind').value = kindOf(g);
+  const b = baseOf(g), rel = b ? [b] : extrasOf(g);
+  $('dRelTitle').textContent = b ? 'Gehört zu' : 'Updates und DLC'; $('dRel').hidden = !rel.length;
+  $('dRelList').replaceChildren(...rel.map(x => {
+    const e = el('button', '', [titleOf(x), b ? '' : kindOf(x), !b && kindOf(x) === 'Update' ? x.version : ''].filter(Boolean).join(' · '));
+    e.onclick = () => openDetail(x); return e;
+  }));
+  $('dReset').hidden = !custom[cKey(g)];
+  if (!$('dlg').open) $('dlg').showModal();
+}
+async function setCustom(change) {
+  const k = cKey(current);
+  if (change) custom[k] = { ...custom[k], ...change }; else delete custom[k];
+  openDetail(current); render();
+  if (!await save('custom', custom)) $('status').textContent = 'Die Änderung konnte nicht gespeichert werden.';
+}
+$('dPick').onclick = () => $('coverFile').click();
+$('coverFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) setCustom({ cover: new Blob([await f.arrayBuffer()], { type: f.type }) });
+};
+$('dName').onclick = () => { $('dForm').hidden = false; $('dInput').value = titleOf(current); $('dInput').select(); };
+$('dForm').onsubmit = e => { e.preventDefault(); const t = $('dInput').value.trim(); if (t) setCustom({ title: t }); };
+const diskPath = g => { const r = roots.find(r => r.id === g.root); return r?.path ? r.path.replace(/\/$/, '') + g.path.slice(r.name.length) : ''; };
+$('dShow').onclick = () => native.show(diskPath(current));
+$('dReset').onclick = () => setCustom(null);
+$('dKind').onchange = async () => {
+  const k = 'art|' + current.key, v = $('dKind').value;
+  if (v === current.kind) delete custom[k]; else custom[k] = v;
+  openDetail(current); render();
+  if (!await save('custom', custom)) $('status').textContent = 'Die Änderung konnte nicht gespeichert werden.';
+};
+const tabBtns = [...document.querySelectorAll('[role=tab]')];
+tabBtns.forEach((b, i) => {
+  b.onclick = () => { tab = b.dataset.kind; render(); scrollTo(0, 0); };
+  b.onkeydown = e => {
+    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (d) { const n = tabBtns[(i + d + tabBtns.length) % tabBtns.length]; n.click(); n.focus(); }
+  };
+});
+$('dClose').onclick = () => $('dlg').close();
+$('dlg').onclick = e => { if (e.target === $('dlg')) $('dlg').close(); };
+$('q').oninput = $('platform').onchange = $('sort').onchange = render;
+$('cols').oninput = () => { layout(); save('cols', $('cols').value); };
+addEventListener('resize', layout);
+
+(async () => {
+  render(); layout();
+  [games, roots, custom] = await Promise.all([load('games', []), load('roots', []), load('custom', {})]);
+  $('cols').value = await load('cols', 5);
+  render(); layout();
+  if (games.length && await load('scan', 0) < SCAN_VERSION) {
+    if (window.native) $('rescan').click();
+    else $('status').textContent = 'Die Erkennung wurde verbessert. Bitte einmal „Neu einlesen“ drücken oder den Ordner neu hinzufügen.';
+  }
+})();
+</script>
+</body>
+</html>

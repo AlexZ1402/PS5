@@ -1,0 +1,9 @@
+{
+  "name": "game-homebrew-explorer",
+  "version": "1.4.0",
+  "private": true,
+  "description": "Zeigt eigene Spielsicherungen offline mit Covern an",
+  "license": "GPL-3.0-or-later",
+  "scripts": { "start": "electron app", "build": "bash build.sh" },
+  "devDependencies": { "electron": "45.8.2" }
+}
