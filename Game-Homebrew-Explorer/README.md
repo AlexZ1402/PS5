@@ -2,6 +2,8 @@
 
 Zeigt eigene Spielsicherungen für PS5 und PS4 als Regal mit Covern an. Läuft komplett offline.
 
+**Version 0.8a** (frühe Vorabversion) · [Download](https://github.com/AlexZ1402/PS5/releases)
+
 ![Regal mit Beispielspielen](docs/screenshot.png)
 
 *Alle Cover und Titel in den Bildern sind Platzhalter.*

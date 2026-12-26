@@ -2,7 +2,7 @@
 # Baut dist/Game-Homebrew-Explorer-x86_64.AppImage. Benötigt: node, npm, curl, mksquashfs (squashfs-tools).
 set -euo pipefail
 cd "$(dirname "$0")"
-version=$(node -p "require('./package.json').version")
+version=$(node -p "require('./package.json').displayVersion")
 [ -d node_modules/electron ] || npm install
 [ -x node_modules/electron/dist/electron ] || node node_modules/electron/install.js
 

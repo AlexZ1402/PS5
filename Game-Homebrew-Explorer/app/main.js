@@ -3,7 +3,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell } = 
 const fs = require('fs'), fsp = fs.promises, path = require('path');
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true } }]);
-// Daten aus Versionen vor 1.4 (früherer Programmname) einmalig übernehmen
+// Daten aus der Zeit vor der Umbenennung des Programms einmalig übernehmen
 const oldData = path.join(app.getPath('appData'), 'PS5-Bibliothek');
 if (!fs.existsSync(path.join(app.getPath('userData'), 'ordner.json')) && fs.existsSync(path.join(oldData, 'ordner.json'))) {
   try { fs.cpSync(oldData, app.getPath('userData'), { recursive: true, filter: f => !/Singleton/.test(path.basename(f)) }); } catch {}

@@ -1,6 +1,7 @@
 {
   "name": "game-homebrew-explorer",
-  "version": "1.4.0",
+  "version": "0.8.0-a",
+  "displayVersion": "0.8a",
   "private": true,
   "description": "Zeigt eigene Spielsicherungen offline mit Covern an",
   "license": "GPL-3.0-or-later",
